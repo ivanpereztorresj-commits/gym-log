@@ -1,6 +1,6 @@
 // Offline support. Online: always take the newest files (bypassing the browser's HTTP cache),
 // so the page and its scripts never come from different versions. Offline: use the saved copy.
-const CACHE = 'gym-v1';
+const CACHE = 'gym-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(

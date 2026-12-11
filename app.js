@@ -11,13 +11,34 @@ const nice = v => +(+v).toFixed(1);
 // exercises: {id, name, kind: 'strength'|'time', bw}
 // entries:   {id, date, ex, sets, reps, kg, min, note, t}   kg = added kg for body-weight exercises
 // weights:   {date, kg}
-let state = { exercises: [], entries: [], weights: [] };
+let state = { exercises: [], entries: [], weights: [], settings: { minPerSet: 2.5, strengthMet: 3.5 } };
 try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* start empty */ }
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { alert('Could not save on this phone. Free some space, or leave private browsing.'); }
 }
+state.settings = Object.assign({ minPerSet: 2.5, strengthMet: 3.5 }, state.settings);
+// older data: guess the activity of timed exercises from their names
+for (const x of state.exercises) if (x.kind === 'time' && !x.act) x.act = guessAct(x.name);
+function guessAct(n) { n = n.toLowerCase(); return /run|jog/.test(n) ? 'run' : /cycl|bike|spin/.test(n) ? 'cycle' : /row/.test(n) ? 'rowerg' : /roll|stretch|mobil|yoga/.test(n) ? 'mobility' : 'other'; }
 let day = iso(Date.now());
+
+/* ---------- calories: 2024 Adult Compendium of Physical Activities ---------- */
+const MET = {                     // easy, moderate, hard (Compendium codes)
+  run:      [7.8, 9.3, 11.0],     // 12029 4.3-4.8 mph, 12050 6-6.3 mph, 12070 7 mph
+  cycle:    [4.3, 7.0, 9.0],      // 01015-01017 self-selected easy / moderate / vigorous pace
+  rowerg:   [5.0, 7.3, 11.0],     // 02071 <100 W, 02070 general vigorous, 02073 150-199 W
+  mobility: [2.3, 2.3, 2.3],      // 02101 stretching, mild
+  other:    [3.5, 5.0, 7.5],      // 02034 / 02035 / 02040 circuit training light, moderate, vigorous
+};
+const EFF = { easy: 0, moderate: 1, hard: 2 };
+function kcal(e) {                // extra calories above rest; null when no body weight is known
+  const x = exById(e.ex), bw = bodyWeightOn(e.date);
+  if (!bw) return null;
+  const [met, h] = x.kind === 'strength' ? [state.settings.strengthMet, e.sets * state.settings.minPerSet / 60]
+    : [MET[x.act || 'other'][EFF[e.effort || 'moderate']], e.min / 60];
+  return (met - 1) * bw * h;
+}
 const exById = id => state.exercises.find(x => x.id === id);
 function bodyWeightOn(date) {
   const past = state.weights.filter(w => w.date <= date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
@@ -26,7 +47,7 @@ function bodyWeightOn(date) {
 function totalKg(e) { const x = exById(e.ex); return x && x.bw ? (bodyWeightOn(e.date) || 0) + e.kg : e.kg; }
 function describe(e) {
   const x = exById(e.ex);
-  if (x.kind === 'time') return `${e.min} min`;
+  if (x.kind === 'time') return `${e.min} min${x.act !== 'mobility' ? ' · ' + (e.effort || 'moderate') : ''}`;
   return `${e.sets} × ${e.reps} × ${x.bw ? (e.kg ? `BW + ${nice(e.kg)}` : 'BW') : nice(e.kg)} kg`;
 }
 
@@ -37,9 +58,10 @@ function drawDay() {
   $('#daySub').textContent = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   $('#nextDay').disabled = day >= today;
   const list = state.entries.filter(e => e.date === day).sort((a, b) => a.t - b.t);
-  let vol = 0, mins = 0;
-  for (const e of list) { const x = exById(e.ex); if (x.kind === 'time') mins += e.min; else vol += e.sets * e.reps * totalKg(e); }
-  $('#dayTotals').textContent = list.length ? `${list.length} exercises${vol ? ` · ${Math.round(vol).toLocaleString('en-GB')} kg volume` : ''}${mins ? ` · ${mins} min` : ''}` : '';
+  let vol = 0, mins = 0, cal = 0;
+  for (const e of list) { const x = exById(e.ex); if (x.kind === 'time') mins += e.min; else vol += e.sets * e.reps * totalKg(e); cal += kcal(e) || 0; }
+  const calText = !list.length ? '' : bodyWeightOn(day) ? ` · ≈${Math.round(cal / 10) * 10} kcal extra` : ' · log your weight for kcal';
+  $('#dayTotals').textContent = list.length ? `${list.length} exercises${vol ? ` · ${Math.round(vol).toLocaleString('en-GB')} kg volume` : ''}${mins ? ` · ${mins} min` : ''}${calText}` : '';
   $('#routine').innerHTML = list.map(e => {
     const x = exById(e.ex), tot = x.bw && x.kind === 'strength' ? `<div class="muted small">${nice(totalKg(e))} kg total</div>` : '';
     return `<li class="entry" data-id="${e.id}" tabindex="0"><div><b>${esc(x.name)}</b>${e.note ? `<div class="muted small">${esc(e.note)}</div>` : ''}</div>
@@ -91,6 +113,7 @@ function setKindFields() {
   $('#strengthFields').hidden = !strength; $('#timeField').hidden = strength;
   for (const id of ['#eSets', '#eReps', '#eKg']) $(id).required = strength;
   $('#eMin').required = !strength;
+  $('#eEffort').closest('label').hidden = strength || x.act === 'mobility';
   $('#kgLabel').textContent = x.bw ? 'Added kg' : 'Weight (kg)';
   const bw = bodyWeightOn(editing.entry ? editing.entry.date : day);
   $('#bwNote').textContent = x.bw && strength ? (bw ? `Your body weight (${nice(bw)} kg) is added, so 10 here means ${nice(bw + 10)} kg in total.` : 'Log your body weight above so it can be added.') : '';
@@ -103,7 +126,7 @@ function openEntry({ entry, ex }) {
     .map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   $('#eEx').value = exId;
   $('#eSets').value = src.sets ?? 3; $('#eReps').value = src.reps ?? 8; $('#eKg').value = src.kg ?? '';
-  $('#eMin').value = src.min ?? ''; $('#eNote').value = entry ? entry.note || '' : '';
+  $('#eMin').value = src.min ?? ''; $('#eEffort').value = src.effort || 'moderate'; $('#eNote').value = entry ? entry.note || '' : '';
   $('#eDel').style.visibility = entry ? 'visible' : 'hidden';
   setKindFields(); $('#entry').showModal();
 }
@@ -118,7 +141,7 @@ $('#entryForm').onsubmit = () => {
   const x = exById($('#eEx').value), old = editing.entry;
   const e = { id: old ? old.id : uid(), date: old ? old.date : day, t: old ? old.t : Date.now(), ex: x.id, note: $('#eNote').value.trim() };
   if (x.kind === 'strength') Object.assign(e, { sets: +$('#eSets').value, reps: +$('#eReps').value, kg: +$('#eKg').value || 0 });
-  else e.min = +$('#eMin').value;
+  else { e.min = +$('#eMin').value; e.effort = $('#eEffort').value; }
   state.entries = state.entries.filter(o => o.id !== e.id).concat(e); store(); drawAll();
 };
 
@@ -129,20 +152,23 @@ function openExercise(x) {
   $('#xTitle').textContent = x ? 'Edit exercise' : 'New exercise';
   $('#xName').value = x ? x.name : $('#search').value.trim();
   $('#xKind').value = x ? x.kind : 'strength'; $('#xBw').checked = x ? !!x.bw : false;
+  $('#xAct').value = x && x.act ? x.act : guessAct($('#xName').value); kindRows();
   $('#xSave').textContent = x ? 'Save' : 'Next';
   $('#xDel').style.visibility = x ? 'visible' : 'hidden';
   $('#exDialog').showModal();
 }
 $('#newEx').onclick = () => openExercise();
 $('#xCancel').onclick = () => $('#exDialog').close();
-$('#xKind').onchange = () => { $('#xBw').disabled = $('#xKind').value === 'time'; if ($('#xBw').disabled) $('#xBw').checked = false; };
+function kindRows() { const t = $('#xKind').value === 'time'; $('#xBwRow').hidden = t; $('#xActRow').hidden = !t; if (t) $('#xBw').checked = false; }
+$('#xKind').onchange = kindRows;
+$('#xName').oninput = () => { if (!editingEx) $('#xAct').value = guessAct($('#xName').value); };
 $('#exForm').onsubmit = ev => {
   const name = $('#xName').value.trim().replace(/\s+/g, ' ');
   const clash = state.exercises.find(x => x.name.toLowerCase() === name.toLowerCase() && x !== editingEx);
   if (clash) { ev.preventDefault(); alert(`You already have "${clash.name}".`); return; }
-  const kind = $('#xKind').value, bw = kind === 'strength' && $('#xBw').checked;
-  if (editingEx) { Object.assign(editingEx, { name, kind, bw }); store(); drawAll(); return; }
-  const x = { id: uid(), name, kind, bw };
+  const kind = $('#xKind').value, bw = kind === 'strength' && $('#xBw').checked, act = kind === 'time' ? $('#xAct').value : undefined;
+  if (editingEx) { Object.assign(editingEx, { name, kind, bw, act }); store(); drawAll(); return; }
+  const x = { id: uid(), name, kind, bw, act };
   state.exercises.push(x); store(); $('#search').value = ''; drawAll();
   setTimeout(() => openEntry({ ex: x.id }), 0);
 };
@@ -254,7 +280,10 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-$('#openSettings').onclick = () => $('#settings').showModal();
+$('#openSettings').onclick = () => {
+  $('#sMinSet').value = state.settings.minPerSet; $('#sStrEff').value = String(state.settings.strengthMet); $('#settings').showModal();
+};
+$('#setForm').onsubmit = () => { state.settings = { minPerSet: +$('#sMinSet').value, strengthMet: +$('#sStrEff').value }; store(); drawAll(); };
 $('#export').onclick = () => download(`gym-log-backup-${iso(Date.now())}.json`, JSON.stringify(state, null, 1), 'application/json');
 $('#csv').onclick = () => {
   const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
@@ -274,7 +303,8 @@ $('#import').onchange = async ev => {
   try {
     const d = JSON.parse(await file.text());
     const exs = d.exercises.filter(x => isId(x.id) && typeof x.name === 'string' && x.name.length <= 60 && ['strength', 'time'].includes(x.kind))
-      .map(x => ({ id: x.id, name: x.name.trim(), kind: x.kind, bw: !!x.bw && x.kind === 'strength' }));
+      .map(x => ({ id: x.id, name: x.name.trim(), kind: x.kind, bw: !!x.bw && x.kind === 'strength',
+        act: x.kind === 'time' ? (Object.hasOwn(MET, x.act) ? x.act : guessAct(x.name)) : undefined }));
     const known = new Map(state.exercises.map(x => [x.id, x]));
     const byName = new Map(state.exercises.map(x => [x.name.toLowerCase(), x]));
     const remap = {};
@@ -290,7 +320,7 @@ $('#import').onchange = async ev => {
       const x = exById(remap[e.ex]);
       const clean = { id: e.id, date: e.date, t: e.t, ex: x.id, note: e.note || '' };
       if (x.kind === 'strength' && e.sets) Object.assign(clean, { sets: e.sets, reps: e.reps, kg: e.kg });
-      else if (x.kind === 'time' && e.min) clean.min = e.min; else continue;
+      else if (x.kind === 'time' && e.min) { clean.min = e.min; clean.effort = Object.hasOwn(EFF, e.effort) ? e.effort : 'moderate'; } else continue;
       state.entries.push(clean); added++;
     }
     let w = 0;

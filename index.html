@@ -13,7 +13,7 @@
 <body>
 <header>
   <h1>Gym Log</h1>
-  <button id="openSettings" class="ghost">Backup</button>
+  <button id="openSettings" class="ghost">Settings</button>
 </header>
 <main>
   <nav class="daynav" aria-label="Day">
@@ -62,7 +62,10 @@
       <label><span id="kgLabel">Weight (kg)</span><input type="number" id="eKg" min="0" max="1000" step="0.5" inputmode="decimal"></label>
     </div>
     <p class="muted small" id="bwNote"></p>
-    <label id="timeField">Time (min)<input type="number" id="eMin" min="1" max="600" step="1" inputmode="numeric"></label>
+    <div id="timeField" class="two">
+      <label>Time (min)<input type="number" id="eMin" min="1" max="600" step="1" inputmode="numeric"></label>
+      <label>Effort<select id="eEffort"><option value="easy">Easy</option><option value="moderate">Moderate</option><option value="hard">Hard</option></select></label>
+    </div>
     <label>Note<input type="text" id="eNote" maxlength="200" autocomplete="off"></label>
     <div class="actions">
       <button type="button" id="eDel" class="danger">Delete</button><span></span>
@@ -78,7 +81,9 @@
     <label>Name<input type="text" id="xName" maxlength="60" required autocomplete="off"></label>
     <label>Type
       <select id="xKind"><option value="strength">Sets × reps × weight</option><option value="time">Time (cardio, mobility)</option></select></label>
-    <label class="check"><input type="checkbox" id="xBw"> Body-weight exercise (you enter the added kg; your body weight is added)</label>
+    <label class="check" id="xBwRow"><input type="checkbox" id="xBw"> Body-weight exercise (you enter the added kg; your body weight is added)</label>
+    <label id="xActRow">Activity (for calories)
+      <select id="xAct"><option value="run">Running</option><option value="cycle">Cycling</option><option value="rowerg">Rowing machine</option><option value="mobility">Stretching, rolling, mobility</option><option value="other">Other cardio</option></select></label>
     <div class="actions">
       <button type="button" id="xDel" class="danger">Delete</button><span></span>
       <button type="button" id="xCancel" class="ghost">Cancel</button>
@@ -96,7 +101,13 @@
 </dialog>
 
 <dialog id="settings">
-  <form method="dialog">
+  <form method="dialog" id="setForm">
+    <h2>Calories</h2>
+    <div class="two">
+      <label>Minutes per strength set, rest included<input type="number" id="sMinSet" min="0.5" max="10" step="0.5" inputmode="decimal" required></label>
+      <label>Strength effort<select id="sStrEff"><option value="3.5">Moderate</option><option value="6">Vigorous</option></select></label>
+    </div>
+    <p class="muted small">Extra calories = (MET − 1) × body weight × hours. Strength: moderate 3.5 MET, vigorous 6.0 MET. MET values from the 2024 Adult Compendium of Physical Activities. Estimates only; individual burn varies widely.</p>
     <h2>Backup</h2>
     <p class="muted small">Everything is stored only on this phone. Clearing Chrome's data for this site erases it, so save a backup now and then.</p>
     <div class="two">
