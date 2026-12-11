@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gym Log</title>
+<meta name="theme-color" content="#f4f5f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Gym Log</h1>
+  <button id="openSettings" class="ghost">Backup</button>
+</header>
+<main>
+  <nav class="daynav" aria-label="Day">
+    <button id="prevDay" class="ghost" aria-label="Previous day">‹</button>
+    <div><b id="dayLabel"></b><div class="muted small" id="daySub"></div></div>
+    <button id="nextDay" class="ghost" aria-label="Next day">›</button>
+  </nav>
+
+  <section class="card" id="weightCard">
+    <div class="row"><h2>Body weight</h2><span class="muted small" id="wTrend"></span></div>
+    <form id="wForm" class="wform">
+      <input type="number" id="wInput" min="30" max="250" step="0.1" inputmode="decimal" placeholder="kg" aria-label="Body weight in kg" required>
+      <button type="submit" class="primary" id="wSave">Save</button>
+      <button type="button" class="danger" id="wDel">Delete</button>
+    </form>
+    <div class="seg" role="group" aria-label="Weight range">
+      <button data-w="30" class="on">30 days</button><button data-w="90">90 days</button><button data-w="0">All</button>
+    </div>
+    <div class="chart"><div class="head"><span class="read" id="wRead"></span></div><svg id="wChart"></svg></div>
+    <p class="muted small">Dots: each weigh-in. Line: 7-day average.</p>
+  </section>
+
+  <section>
+    <div class="row"><h2>Routine</h2><span class="muted small" id="dayTotals"></span></div>
+    <ul id="routine" class="list"></ul>
+  </section>
+
+  <section>
+    <div class="row"><h2>Add from before</h2><button id="newEx" class="ghost small-btn">+ New exercise</button></div>
+    <p class="muted small">Tap a past set to add it to this day. Tap ＋ to change the numbers first. Tap a name for its history.</p>
+    <input type="search" id="search" placeholder="Search exercises" aria-label="Search exercises">
+    <ul id="library" class="list"></ul>
+  </section>
+  <p class="muted small">Your data stays on this phone. Save a backup now and then.</p>
+</main>
+
+<div id="toast" role="status" hidden><span id="toastText"></span><button id="undo" class="ghost">Undo</button></div>
+
+<dialog id="entry">
+  <form method="dialog" id="entryForm">
+    <h2 id="eTitle"></h2>
+    <label id="exPick">Exercise<select id="eEx"></select></label>
+    <div id="strengthFields" class="three">
+      <label>Sets<input type="number" id="eSets" min="1" max="50" step="1" inputmode="numeric"></label>
+      <label>Reps<input type="number" id="eReps" min="1" max="200" step="1" inputmode="numeric"></label>
+      <label><span id="kgLabel">Weight (kg)</span><input type="number" id="eKg" min="0" max="1000" step="0.5" inputmode="decimal"></label>
+    </div>
+    <p class="muted small" id="bwNote"></p>
+    <label id="timeField">Time (min)<input type="number" id="eMin" min="1" max="600" step="1" inputmode="numeric"></label>
+    <label>Note<input type="text" id="eNote" maxlength="200" autocomplete="off"></label>
+    <div class="actions">
+      <button type="button" id="eDel" class="danger">Delete</button><span></span>
+      <button type="button" id="eCancel" class="ghost">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="exDialog">
+  <form method="dialog" id="exForm">
+    <h2 id="xTitle">New exercise</h2>
+    <label>Name<input type="text" id="xName" maxlength="60" required autocomplete="off"></label>
+    <label>Type
+      <select id="xKind"><option value="strength">Sets × reps × weight</option><option value="time">Time (cardio, mobility)</option></select></label>
+    <label class="check"><input type="checkbox" id="xBw"> Body-weight exercise (you enter the added kg; your body weight is added)</label>
+    <div class="actions">
+      <button type="button" id="xDel" class="danger">Delete</button><span></span>
+      <button type="button" id="xCancel" class="ghost">Cancel</button>
+      <button type="submit" class="primary" id="xSave">Next</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="history">
+  <h2 id="hTitle"></h2>
+  <p id="hBest" class="small"></p>
+  <div class="chart"><div class="head"><span class="muted small" id="hChartLabel"></span><span class="read" id="hRead"></span></div><svg id="hChart"></svg></div>
+  <ul id="hList" class="hlist"></ul>
+  <div class="actions"><button type="button" id="hEdit" class="ghost">Rename or delete</button><span></span><span></span><button type="button" id="hClose" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Backup</h2>
+    <p class="muted small">Everything is stored only on this phone. Clearing Chrome's data for this site erases it, so save a backup now and then.</p>
+    <div class="two">
+      <button type="button" id="export" class="ghost">Save backup</button>
+      <label class="filebtn">Load backup<input type="file" id="import" accept=".json,application/json"></label>
+    </div>
+    <button type="button" id="csv" class="ghost wide">Export CSV for the Training log sheet</button>
+    <div class="actions"><span></span><span></span><span></span><button type="submit" class="primary">Close</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
